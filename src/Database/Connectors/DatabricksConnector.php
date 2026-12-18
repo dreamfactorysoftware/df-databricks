@@ -12,6 +12,11 @@ use Log;
 class DatabricksConnector extends Connector implements ConnectorInterface
 {
     /**
+     * The Simba Spark ODBC driver the connection string uses.
+     */
+    const DRIVER_PATH = '/opt/simba/spark/lib/64/libsparkodbc_sb64.so';
+
+    /**
      * The PDO connection options.
      *
      * @var array
@@ -86,23 +91,17 @@ class DatabricksConnector extends Connector implements ConnectorInterface
             \Log::debug('=== DATABRICKS CREATING CONNECTION ===', [
                 'dsn' => $dsn,
                 'config' => array_merge($config, ['options' => ['token' => '***']]), // Hide token in logs
-                'driver_path' => $config['options']['driver_path'] ?? '/opt/databricks/lib64/libsparkodbc_sb64.so',
+                'driver_path' => static::DRIVER_PATH,
                 'use_odbc' => $config['use_odbc'] ?? true,
                 'host' => $config['host'] ?? 'not set',
                 'http_path' => $config['options']['http_path'] ?? 'not set',
                 'odbc_config' => shell_exec('cat /etc/odbcinst.ini'),
                 'registered_drivers' => shell_exec('odbcinst -q -d'),
-                // escapeshellarg the admin-supplied driver_path. Without
-                // this, a config value like "/tmp/x; rm -rf /; #.so" passes
-                // through unchanged and the shell_exec runs the injected
-                // command. Defense-in-depth even though this is in a
-                // debug-log block — admin-config-as-code-execution is a
-                // low bar for an account-takeover pivot.
-                'driver_dependencies' => shell_exec('ldd ' . escapeshellarg($config['options']['driver_path'] ?? '/opt/databricks/lib64/libsparkodbc_sb64.so'))
+                'driver_dependencies' => shell_exec('ldd ' . escapeshellarg(static::DRIVER_PATH))
             ]);
 
-            // Check if driver file exists
-            $driverPath = $config['options']['driver_path'] ?? '/opt/databricks/lib64/libsparkodbc_sb64.so';
+            // Check that the driver used in the connection string exists
+            $driverPath = static::DRIVER_PATH;
             if (!file_exists($driverPath)) {
                 \Log::error('=== DATABRICKS DRIVER ERROR ===', [
                     'error' => 'Driver file does not exist',
@@ -136,7 +135,7 @@ class DatabricksConnector extends Connector implements ConnectorInterface
                 'code' => $e->getCode(),
                 'dsn' => $dsn,
                 'config' => array_merge($config, ['options' => ['token' => '***']]),
-                'driver_path' => $config['options']['driver_path'] ?? '/opt/databricks/lib64/libsparkodbc_sb64.so',
+                'driver_path' => static::DRIVER_PATH,
                 'use_odbc' => $config['use_odbc'] ?? true,
                 'odbc_config' => shell_exec('cat /etc/odbcinst.ini'),
                 'registered_drivers' => shell_exec('odbcinst -q -d')
@@ -173,7 +172,7 @@ class DatabricksConnector extends Connector implements ConnectorInterface
             $dsn = 'odbc:';
             
             // Use the correct driver path
-            $driverPath = '/opt/simba/spark/lib/64/libsparkodbc_sb64.so';
+            $driverPath = static::DRIVER_PATH;
             
             // Check if driver file exists and is readable
             if (!file_exists($driverPath)) {

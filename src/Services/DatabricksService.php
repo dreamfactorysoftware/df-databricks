@@ -6,6 +6,7 @@ use DreamFactory\Core\Exceptions\BadRequestException;
 use DreamFactory\Core\Exceptions\RestException;
 use DreamFactory\Core\Models\Service;
 use DreamFactory\Core\Databricks\Models\DatabricksConfig;
+use DreamFactory\Core\Utility\ScriptingSetting;
 use DreamFactory\Core\Utility\Session;
 use DreamFactory\Core\Enums\Verbs;
 use DreamFactory\Core\SqlDb\Services\SqlDb;
@@ -82,11 +83,33 @@ class DatabricksService extends SqlDb
             throw new \Exception('Databricks HTTP path is required');
         }
         
+        static::checkConnectionValues($config);
+
         \Log::debug('Adapted Databricks config', [
             'host' => $config['host'],
             'http_path' => $config['options']['http_path'],
             'token' => isset($config['options']['token']) ? 'set' : 'not set'
         ]);
+    }
+
+    /**
+     * Refuses connection values that would change the ODBC connection string while all scripting is disabled for
+     * this instance.
+     *
+     * @param array $config      Service configuration, with http_path and token at the top or in options
+     * @param bool  $withLookups Whether values may still hold lookup references, as in a configuration being saved
+     *
+     * @throws \DreamFactory\Core\Exceptions\ServiceUnavailableException
+     */
+    public static function checkConnectionValues(array $config, $withLookups = false)
+    {
+        ScriptingSetting::checkOdbcValues([
+            'host'      => $config['host'] ?? null,
+            'port'      => $config['port'] ?? null,
+            'http_path' => $config['options']['http_path'] ?? $config['http_path'] ?? null,
+            'token'     => $config['options']['token'] ?? $config['token'] ?? null,
+            'database'  => $config['database'] ?? null,
+        ], $withLookups);
     }
 
     public function getApiDocInfo()
