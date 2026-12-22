@@ -2,6 +2,7 @@
 
 namespace DreamFactory\Core\Databricks\Config;
 
+use DreamFactory\Core\Databricks\Services\DatabricksService;
 use DreamFactory\Core\Models\BaseServiceConfigModel;
 
 class DatabricksConfig extends BaseServiceConfigModel
@@ -28,6 +29,16 @@ class DatabricksConfig extends BaseServiceConfigModel
         'port' => 'integer',
         'use_odbc' => 'boolean'
     ];
+
+    /**
+     * {@inheritdoc}
+     */
+    public function validate($data, $throwException = true)
+    {
+        DatabricksService::checkConnectionValues($this->getAttributes(), true);
+
+        return parent::validate($data, $throwException);
+    }
 
     /**
      * {@inheritdoc}
